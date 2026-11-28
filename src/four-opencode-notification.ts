@@ -1,6 +1,7 @@
 import type { Plugin } from "@opencode-ai/plugin";
 import { notifySendTool } from "./tools/notify-send.js";
 import { createNotificationHooks } from "./hooks.js";
+import { createToast } from "@four-bytes/opencode-plugin-lib";
 
 const FourOpencodeNotification: Plugin = async (ctx) => {
   // Log via opencode SDK (AGENTS.md convention: use client.app.log(), not console.*)
@@ -17,23 +18,8 @@ const FourOpencodeNotification: Plugin = async (ctx) => {
       // Silent — never throw from logging
     });
 
-  // Toast wrapper — calls opencode TUI toast API
-  const toast = (
-    message: string,
-    variant: "info" | "success" | "warning" | "error" = "info",
-    title?: string,
-  ) => {
-    try {
-      (ctx.client as any)?.tui?.showToast?.({
-        message,
-        variant,
-        title,
-        duration: 5000,
-      });
-    } catch {
-      // Silent — never throw from toast
-    }
-  };
+  // Toast helper from plugin-lib — wraps the SDK payload in the required { body } envelope.
+  const toast = createToast(ctx.client, "Notification");
 
   const hooks = createNotificationHooks(toast);
 

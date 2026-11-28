@@ -1,29 +1,26 @@
+import { createThrottle } from "@four-bytes/opencode-plugin-lib";
+
 /**
  * In-memory rate limiter — throttle per target ID.
  * Singleton for the plugin process lifetime.
  */
 class RateLimiter {
-  private lastSent: Map<string, number> = new Map();
+  private throttle = createThrottle();
 
   /**
    * Returns true if the target can send (outside throttle window).
-   * Returns false if the target was sent to within `throttleSeconds`.
+   * `throttleSeconds <= 0` disables throttling for that target.
    */
   canSend(targetId: string, throttleSeconds: number): boolean {
-    const now = Date.now();
-    const last = this.lastSent.get(targetId);
-
-    if (last && now - last < throttleSeconds * 1000) return false;
-
-    this.lastSent.set(targetId, now);
-    return true;
+    if (throttleSeconds <= 0) return true;
+    return this.throttle.allow(targetId, { intervalMs: throttleSeconds * 1000 });
   }
 
   /**
    * Reset throttle for a target (e.g., for testing).
    */
   reset(targetId: string): void {
-    this.lastSent.delete(targetId);
+    this.throttle.reset(targetId);
   }
 }
 

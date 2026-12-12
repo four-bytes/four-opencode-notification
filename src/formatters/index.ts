@@ -11,10 +11,11 @@ export function formatForProvider(
   provider: Provider,
   payload: NotifyPayload,
   format?: "adaptive" | "flat",
+  mention?: string,
 ): object {
   switch (provider) {
     case "discord":
-      return formatDiscord(payload);
+      return formatDiscord(payload, mention);
     case "slack":
       return formatSlack(payload);
     case "msteams":

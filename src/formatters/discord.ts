@@ -2,13 +2,16 @@ import type { NotifyPayload } from "../types.js";
 
 /**
  * Discord webhook formatter — returns Discord webhook JSON with embeds.
+ * `content` carries only the title (the push preview) and, for warn/error, the optional mention;
+ * the body lives in the embed alone.
  */
-export function format(payload: NotifyPayload): object {
+export function format(payload: NotifyPayload, mention?: string): object {
   const color = levelColor(payload.level);
   const timestamp = new Date().toISOString();
+  const ping = mention && payload.level !== "info" ? `${mention} ` : "";
 
   return {
-    content: `**${payload.title}**\n${payload.body}`,
+    content: `${ping}**${payload.title}**`,
     embeds: [
       {
         title: payload.title,

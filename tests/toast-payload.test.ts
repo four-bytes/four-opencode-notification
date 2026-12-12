@@ -23,7 +23,7 @@ describe("TUI toast payload", () => {
       JSON.stringify({
         targets: [{ id: "toast-target", provider: "generic", env: "NOTIFY_TOAST_TEST_ENV" }],
         routes: { "session.idle": ["toast-target"] },
-        defaults: { throttleSeconds: 0 },
+        defaults: { throttleSeconds: 0, minTurnSeconds: 0 },
       }),
       "utf-8",
     );
@@ -56,7 +56,9 @@ describe("TUI toast payload", () => {
       directory: testDir,
     } as unknown as Parameters<typeof FourOpencodeNotification>[0]);
 
-    await plugin.event?.({ event: { type: "session.idle", properties: {} } } as never);
+    // A turn must have started (chat.message) for "finished" to be sent.
+    await plugin["chat.message"]?.({ sessionID: "s1" } as never, {} as never);
+    await plugin.event?.({ event: { type: "session.idle", properties: { sessionID: "s1" } } } as never);
 
     expect(toastCalls).toHaveLength(1);
     expect(toastCalls[0]).toEqual({

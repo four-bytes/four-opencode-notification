@@ -1,7 +1,7 @@
 import { tool } from "@opencode-ai/plugin";
 import { loadNotifyConfig } from "../config.js";
 import { webhookSender } from "../webhook-sender.js";
-import { rateLimiter } from "../rate-limiter.js";
+import { rateLimiter, throttleKey } from "../rate-limiter.js";
 import type { NotifyTarget } from "../types.js";
 
 export const notifySendTool = tool({
@@ -60,7 +60,7 @@ export const notifySendTool = tool({
       }
 
       const targetThrottle = target.throttleSeconds ?? throttleSecs;
-      if (!rateLimiter.canSend(tid, targetThrottle)) {
+      if (!rateLimiter.canSend(throttleKey(tid, "notify_send"), targetThrottle)) {
         results.push(`⏳ ${tid} (throttled)`);
         continue;
       }

@@ -1,6 +1,6 @@
 import type { Plugin } from "@opencode-ai/plugin";
 import { notifySendTool } from "./tools/notify-send.js";
-import { createNotificationHooks } from "./hooks.js";
+import { createNotificationHooks, type SessionClient } from "./hooks.js";
 import { createToast } from "@four-bytes/opencode-plugin-lib";
 
 const FourOpencodeNotification: Plugin = async (ctx) => {
@@ -21,11 +21,19 @@ const FourOpencodeNotification: Plugin = async (ctx) => {
   // Toast helper from plugin-lib — wraps the SDK payload in the required { body } envelope.
   const toast = createToast(ctx.client, "Notification");
 
-  const hooks = createNotificationHooks(toast);
+  const hooks = createNotificationHooks(toast, { client: ctx.client as unknown as SessionClient });
 
   return {
     tool: {
       notify_send: notifySendTool,
+    },
+
+    "chat.message": async (input) => {
+      try {
+        await hooks["chat.message"]({ sessionID: input.sessionID });
+      } catch {
+        // Silent
+      }
     },
 
     event: async (input) => {
@@ -67,9 +75,19 @@ const FourOpencodeNotification: Plugin = async (ctx) => {
             body: (args?.body as string) || "",
             metadata: (args?.metadata as Record<string, string>) || {},
           });
-        } else if (toolName === "question") {
+        }
+      } catch {
+        // Silent
+      }
+    },
+
+    // Before, not after: the question tool blocks until the user answers, so "waiting for you"
+    // must go out when it starts.
+    "tool.execute.before": async (input, output) => {
+      try {
+        if (input.tool === "question") {
           await hooks["question.asked"]({
-            questions: (args?.questions as Array<{ question: string }>) || [],
+            questions: (output?.args?.questions as Array<{ question: string }>) || [],
           });
         }
       } catch {

@@ -144,7 +144,7 @@ describe("Notification routes", () => {
       expect(sendCalls.length).toBe(1);
 
       const calledPayload = sendCalls[0][1];
-      expect(calledPayload.title).toBe("Question asked");
+      expect(calledPayload.title).toBe(`opencode is waiting for you — ${testDir.split("/").pop()}`);
       expect(calledPayload.body).toBe("Allow this operation?");
       expect(calledPayload.level).toBe("warn");
       expect(calledPayload.metadata).toMatchObject({

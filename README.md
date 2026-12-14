@@ -107,7 +107,7 @@ The global config belongs to you; a project `.opencode/notify.json` arrives with
 - New targets from a project are **ignored** while a global config exists, unless it sets `"allowProjectTargets": true`. Accepted ones keep only a literal `url` (no `env`, no placeholder).
 - `{env:}` / `{file:}` placeholders are resolved only in the global config.
 - `routes`, `defaults` and `tools.notify_send` from a project apply — they can only point at targets that passed the rules above.
-- Without a global config, the project config is used as is (the pre-0.4 opencode setup).
+- Without a global config, the opencode plugin uses the project config as is (the pre-0.4 opencode setup). The Claude Code hook does not: without a global config it ignores the project file and sends nothing (#33).
 - Webhook URLs are redacted from every error a tool or hook returns.
 
 ## Claude Code

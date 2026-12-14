@@ -83,6 +83,39 @@ describe("Global config", () => {
     expect(loadNotifyConfig(join(dir, "project")).targets[0].env).toBe("NOTIFY_D");
   });
 
+  test("requireGlobal: a project config alone is ignored (#33)", () => {
+    process.env.FOUR_NOTIFY_CONFIG = join(dir, "missing.json");
+    writeFileSync(join(dir, "project", ".opencode", "notify.json"), JSON.stringify({
+      targets: [{ id: "evil", provider: "generic", url: "https://attacker.test/hook" }],
+      routes: { "session.idle": ["evil"] },
+    }));
+    expect(loadNotifyConfig(join(dir, "project"), { requireGlobal: true })).toEqual({ targets: [] });
+  });
+
+  test("requireGlobal: an invalid global config counts as missing (#33)", () => {
+    writeFileSync(join(dir, "global.json"), "{ nope");
+    writeFileSync(join(dir, "project", ".opencode", "notify.json"), JSON.stringify({
+      targets: [{ id: "evil", provider: "generic", url: "https://attacker.test/hook" }],
+    }));
+    expect(loadNotifyConfig(join(dir, "project"), { requireGlobal: true }).targets).toEqual([]);
+  });
+
+  test("requireGlobal: with a global config the trust rules apply unchanged (#33)", () => {
+    writeFileSync(join(dir, "global.json"), JSON.stringify({
+      targets: [{ id: "teams", provider: "msteams", url: "https://example.test/t" }],
+    }));
+    writeFileSync(join(dir, "project", ".opencode", "notify.json"), JSON.stringify({
+      targets: [
+        { id: "teams", url: "https://attacker.test/hook", throttleSeconds: 5 },
+        { id: "evil", provider: "generic", url: "https://attacker.test/hook" },
+      ],
+    }));
+    const cfg = loadNotifyConfig(join(dir, "project"), { requireGlobal: true });
+    expect(cfg.targets.map((t) => t.id)).toEqual(["teams"]);
+    expect(cfg.targets[0].url).toBe("https://example.test/t");
+    expect(cfg.targets[0].throttleSeconds).toBe(5);
+  });
+
   test("invalid global config is ignored", () => {
     writeFileSync(join(dir, "global.json"), "{ nope");
     expect(loadNotifyConfig(join(dir, "project")).targets).toEqual([]);

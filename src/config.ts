@@ -66,15 +66,22 @@ export function mergeConfig(global: NotifyConfig | null, project: NotifyConfig |
   };
 }
 
+export interface LoadOptions {
+  /**
+   * Ignore the project config unless a global config exists (#33). The Claude Code hook sets
+   * this: it has no pre-0.4 setups to keep, so an untrusted project file never decides alone.
+   */
+  requireGlobal?: boolean;
+}
+
 /**
  * Load the notification config: global file merged with `.opencode/notify.json` in the project.
  * Returns `{ targets: [] }` if neither exists or both are invalid — plugin loads but is inactive.
  */
-export function loadNotifyConfig(cwd: string): NotifyConfig {
-  return mergeConfig(
-    readConfig(globalConfigPath()),
-    readConfig(join(cwd, ".opencode", "notify.json")),
-  );
+export function loadNotifyConfig(cwd: string, options: LoadOptions = {}): NotifyConfig {
+  const global = readConfig(globalConfigPath());
+  if (!global && options.requireGlobal) return { targets: [] };
+  return mergeConfig(global, readConfig(join(cwd, ".opencode", "notify.json")));
 }
 
 function expandHome(path: string): string {

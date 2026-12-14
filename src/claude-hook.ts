@@ -111,7 +111,7 @@ async function main(): Promise<void> {
     await handleHook(JSON.parse(raw) as ClaudeHookInput, {
       now: Date.now,
       stateDir: defaultStateDir(),
-      loadConfig: loadNotifyConfig,
+      loadConfig: (cwd) => loadNotifyConfig(cwd, { requireGlobal: true }),
       send: sendToRoutes,
     });
   } catch {

@@ -99,6 +99,17 @@ Subagents are ignored in both worlds (opencode child sessions with `parentID`, C
 
 **Behaviour change in 0.4.0:** `session.idle` no longer fires after every turn, only after turns of at least `minTurnSeconds` (default 120; set `0` for the old behaviour). Throttle windows are per target **and** event.
 
+## herdr sidebar progress
+
+When opencode runs inside herdr (`HERDR_ENV=1`, `HERDR_PANE_ID` and `HERDR_SOCKET_PATH` set), the plugin shows the latest todo progress in the agent sidebar through the herdr socket method `pane.report_metadata` with source `herdr-progress`.
+
+- Each `todowrite` call in the root session or a child session updates the sidebar to `oc · <done>/<total> <in-progress todo>` (step truncated to 40 characters, omitted when nothing is in progress) with `progress=<done>/<total>` and `step=<in-progress todo>` tokens. The most recent todo list wins.
+- An empty todo list clears the display agent and both tokens.
+- When a root session goes idle with every todo completed, the display agent and both tokens are cleared. Child session idle events and incomplete lists do not clear it.
+- Outside herdr nothing is sent and no socket connection is attempted. Socket errors, timeouts (500 ms) and missing sockets are ignored without delaying tool calls.
+
+**New in 0.5.0:** herdr sidebar todo progress.
+
 ## Trust model
 
 The global config belongs to you; a project `.opencode/notify.json` arrives with a cloned repo and is not trusted:

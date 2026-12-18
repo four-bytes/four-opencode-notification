@@ -1,6 +1,7 @@
 import type { Plugin } from "@opencode-ai/plugin";
 import { notifySendTool } from "./tools/notify-send.js";
 import { createNotificationHooks, type SessionClient } from "./hooks.js";
+import { createHerdrProgress } from "./herdr-progress.js";
 import { createToast } from "@four-bytes/opencode-plugin-lib";
 
 const FourOpencodeNotification: Plugin = async (ctx) => {
@@ -22,6 +23,7 @@ const FourOpencodeNotification: Plugin = async (ctx) => {
   const toast = createToast(ctx.client, "Notification");
 
   const hooks = createNotificationHooks(toast, { client: ctx.client as unknown as SessionClient });
+  const herdrProgress = createHerdrProgress();
 
   return {
     tool: {
@@ -38,6 +40,12 @@ const FourOpencodeNotification: Plugin = async (ctx) => {
 
     event: async (input) => {
       const { type, properties } = input.event;
+
+      try {
+        herdrProgress.onEvent(input.event);
+      } catch {
+        // Silent — herdr progress never interrupts event handling
+      }
 
       try {
         if (type === "session.idle") {
@@ -67,6 +75,12 @@ const FourOpencodeNotification: Plugin = async (ctx) => {
     },
 
     "tool.execute.after": async (input) => {
+      try {
+        herdrProgress.onToolAfter({ tool: input.tool, args: input.args });
+      } catch {
+        // Silent — herdr progress never interrupts tool handling
+      }
+
       try {
         const { tool: toolName, args } = input;
         if (toolName === "notify_send" && args?.summary === true) {

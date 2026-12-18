@@ -58,7 +58,9 @@ export function buildTodoProgressMetadata(todos: TodoLike[]): TodoProgressMetada
   const total = todos.length;
   const done = todos.filter((todo) => todo.status === "completed").length;
   const inProgress = todos.find((todo) => todo.status === "in_progress");
-  const step = inProgress ? inProgress.content.slice(0, HERDR_PROGRESS_MAX_STEP_CHARS) : "";
+  const step = inProgress
+    ? Array.from(inProgress.content).slice(0, HERDR_PROGRESS_MAX_STEP_CHARS).join("")
+    : "";
   const progress = `${done}/${total}`;
   const base = `oc · ${progress}`;
   return {
@@ -211,6 +213,15 @@ export function createHerdrProgress(options: HerdrProgressOptions = {}) {
           info.parentID
         ) {
           childSessions.set(info.id, info.parentID);
+        }
+
+        if (type === "session.deleted") {
+          for (const candidate of [properties.sessionID, info?.id]) {
+            if (typeof candidate === "string" && candidate) {
+              childSessions.delete(candidate);
+            }
+          }
+          return;
         }
 
         if (type !== "session.idle") return;

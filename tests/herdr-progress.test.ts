@@ -5,6 +5,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  buildTodoProgressMetadata,
   createHerdrProgress,
   HERDR_PROGRESS_MAX_STEP_CHARS,
   HERDR_PROGRESS_SOURCE,
@@ -313,6 +314,21 @@ describe("herdr todo progress", () => {
     expect(fake.requests).toHaveLength(0);
   });
 
+  test("truncates in-progress step by code points without splitting surrogate pairs", () => {
+    const emoji = "🎉";
+    const content = "a".repeat(39) + emoji + "z";
+    const expectedStep = "a".repeat(39) + emoji;
+    const meta = buildTodoProgressMetadata([{ content, status: "in_progress" }]);
+
+    expect(Array.from(meta.step)).toHaveLength(HERDR_PROGRESS_MAX_STEP_CHARS);
+    expect(Array.from(meta.step).at(-1)).toBe(emoji);
+    expect(meta.step).toBe(expectedStep);
+    expect(meta.step.length).toBe(41);
+    expect(meta.step).not.toContain("\uFFFD");
+    expect(meta.displayAgent).toBe(`oc · 0/1 ${expectedStep}`);
+    expect(meta.progress).toBe("0/1");
+  });
+
   test("root session.idle with all todos completed sends the exact clear request", async () => {
     const fake = await startFakeServer();
     setHerdrEnv(fake.socketPath);
@@ -392,6 +408,51 @@ describe("herdr todo progress", () => {
     await sleep(25);
 
     expect(fake.requests).toHaveLength(1);
+  });
+
+  test("session.deleted removes a child session so its later idle can clear", async () => {
+    const fake = await startFakeServer();
+    setHerdrEnv(fake.socketPath);
+    const controller = createHerdrProgress();
+
+    controller.onEvent({
+      type: "session.created",
+      properties: { info: { id: "child-1", parentID: "root-1" } },
+    });
+    controller.onEvent({
+      type: "session.created",
+      properties: { info: { id: "child-2", parentID: "root-1" } },
+    });
+    controller.onToolAfter({
+      tool: "todowrite",
+      args: {
+        todos: [
+          { content: "a", status: "completed" },
+          { content: "b", status: "completed" },
+        ],
+      },
+    });
+    await waitForRequests(fake.requests, 1);
+    await controller.flush();
+
+    controller.onEvent({ type: "session.deleted", properties: { sessionID: "child-1" } });
+    controller.onEvent({ type: "session.deleted", properties: { info: { id: "child-2" } } });
+    controller.onEvent({ type: "session.idle", properties: { sessionID: "child-1" } });
+    controller.onEvent({ type: "session.idle", properties: { sessionID: "child-2" } });
+    await waitForRequests(fake.requests, 3);
+    await controller.flush();
+
+    expect(fake.requests).toHaveLength(3);
+    const expectedClear = {
+      pane_id: "pane-1",
+      source: HERDR_PROGRESS_SOURCE,
+      tokens: { progress: null, step: null },
+      clear_title: false,
+      clear_display_agent: true,
+      clear_state_labels: false,
+    };
+    expect(fake.requests[1].params).toEqual(expectedClear);
+    expect(fake.requests[2].params).toEqual(expectedClear);
   });
 
   test("server that accepts but never responds times out without blocking the hook", async () => {
